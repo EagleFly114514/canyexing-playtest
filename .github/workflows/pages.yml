@@ -1,0 +1,47 @@
+name: Publish the playtest
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+
+concurrency:
+  group: playtest-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare game and direct uploads
+        shell: bash
+        run: |
+          set -eu
+          mkdir site
+          cp index.html hosted.mjs cloud.mjs records.mjs site/
+          if ! curl -fsSL --retry 2 --max-time 35 'https://canyexing-records.vercel.app/api/storage?passes=1' -o site/upload-passes.json; then
+            curl -fsSL --retry 2 --max-time 25 'https://eaglefly114514.github.io/canyexing-playtest/upload-passes.json' -o site/upload-passes.json
+          fi
+          node -e "const m=require('./site/upload-passes.json'); if(!(m.until>Date.now()) || ![m.run,m.feedback].every(a=>Array.isArray(a)&&a.length&&a.every(s=>new URL(s).origin==='https://vercel.com'))) process.exit(1)"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: publish
+        uses: actions/deploy-pages@v4
