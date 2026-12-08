@@ -22,11 +22,14 @@ function install() {
   style.textContent=`.pt-return,.pt-box{font:13px/1.45 "Microsoft YaHei",sans-serif;color:#e8dcc4}.pt-return{display:inline-block;margin:4px 0;text-decoration:underline;color:#e5ba7f}.pt-box{display:grid;gap:6px;padding:9px 11px;margin:8px 0;border:1px solid #69664e;border-radius:5px;background:#192626}.pt-box [type=checkbox]{accent-color:#b7593f}.pt-box button,.pt-box a{font:inherit;color:#f9e4bd;border:1px solid #847957;background:#263735;border-radius:3px;padding:6px 10px;cursor:pointer;display:inline-block;text-decoration:none}.pt-box p{margin:0}.pt-box button:disabled{opacity:.6}.pt-row{display:flex;flex-wrap:wrap;gap:7px}.pt-note{color:#c9cabc;font-size:12px}`;
   document.head.append(style);
   if(cloud)style.textContent+='.pt-dialog{box-sizing:border-box;width:min(92vw,420px);max-height:85dvh;border:1px solid #857c65;border-radius:8px;background:#172124;color:#f2e5cc;padding:18px;text-align:left}.pt-dialog::backdrop{background:#050a10b8}.pt-dialog form,.pt-dialog label{display:grid;gap:6px}.pt-dialog form{gap:12px}.pt-dialog h2,.pt-dialog p{margin:0}.pt-dialog p{font-size:13px}.pt-dialog select,.pt-dialog textarea,.pt-dialog button,.pt-outbox button{font:inherit;color:inherit;border:1px solid #82775e;border-radius:4px;background:#263133;padding:6px}.pt-dialog textarea{resize:vertical}.pt-dialog .pt-row{justify-content:flex-end}.pt-dialog [type=submit]{background:#843b32}.pt-dialog button,.pt-outbox button{cursor:pointer}.pt-outbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pt-outbox[hidden],.pt-outbox button[hidden]{display:none}.pt-box>label{cursor:pointer}.pt-box .pt-feedback{justify-self:start}.pt-box{text-align:left}.pt-dialog select,.pt-dialog textarea{box-sizing:border-box;width:100%;min-width:0}';
-  let current=null, consentRun=null, sending=false, statusNode=null, sendButton=null;
+  let current=null, consentRecord=null, sending=false, statusNode=null, sendButton=null;
   let sourceRun=null,finishEvent=null,startingLate=false;
-  function finishSharing() {
-    autoShare=false;consentRun=null;
+  function clearConsent() {
+    autoShare=false;consentRecord=null;
     document.querySelectorAll('.pt-box input[type=checkbox]').forEach(box=>{box.checked=false;});
+  }
+  function finishSharing() {
+    clearConsent();
     queueMicrotask(submit);
   }
   if(cloud) {
@@ -112,14 +115,16 @@ function install() {
     const note=document.createElement('p');note.className='pt-note';note.textContent='自愿向'+destination+'提交本局移动、技能、受击和结算，供开发组与 GLM 分析。';
     box.addEventListener('change',()=>{
       autoShare=box.checked;
-      consentRun=autoShare&&['playing','paused'].includes(window.__game?.state)?window.__game.run:null;
+      consentRecord=null;
+      const activeGame=['playing','paused'].includes(window.__game?.state)?window.__game.run:null;
       if(autoShare) {
         recorder.setEnabled(true);
         // On a first opt-in from the pause menu, the game's opening tick has already passed.
-        if(cloud && consentRun && recorder.snapshot().sameRun && (sourceRun?.game!==consentRun || finishEvent)) {
+        if(cloud && activeGame && recorder.snapshot().sameRun && (sourceRun?.game!==activeGame || finishEvent)) {
           startingLate=true;
           try {recorder.start();} finally {startingLate=false;}
         }
+        if(activeGame && sourceRun?.game===activeGame && !finishEvent)consentRecord=recorder.run;
       }
       document.querySelectorAll('.pt-box input[type=checkbox]').forEach(other=>{other.checked=autoShare;});
     });
@@ -128,6 +133,7 @@ function install() {
     return container;
   }
   function mount(){
+    if(consentRecord && window.__game?.state==='title')clearConsent();
     const title=document.querySelector(cloud?'#screen-title .title-wrap':'#screen-title .r12-title-more');
     if(title&&!title.querySelector('.pt-box')){
       if(cloud && title.querySelector('#btnStart'))title.querySelector('#btnStart').after(settings());
@@ -156,16 +162,17 @@ function install() {
   mount();
   const observer=new MutationObserver(mount);
   for(const id of ['screen-title','screen-pause','screen-result']) {
-    const el=document.getElementById(id);if(el)observer.observe(el,{childList:true,subtree:true});
+    const el=document.getElementById(id);if(el){
+      observer.observe(el,{childList:true,subtree:true});
+      if(id==='screen-title')new MutationObserver(mount).observe(el,{attributes:true,attributeFilter:['class','hidden']});
+    }
   }
   game.on(event=>{
     if(event.k==='meta'){
       sourceRun={game:window.__game.run,local:recorder.run,meta:projectEvent(event),partial:startingLate};
       finishEvent=null;
-      if(autoShare && consentRun && consentRun!==window.__game.run) {
-        autoShare=false;document.querySelectorAll('.pt-box input[type=checkbox]').forEach(box=>{box.checked=false;});
-      }
-      consentRun=autoShare?window.__game.run:null;
+      if(autoShare && consentRecord && consentRecord!==recorder.run)clearConsent();
+      consentRecord=autoShare?recorder.run:null;
       current=null; if(sendButton)sendButton.disabled=false;
       setStatus('自愿把本局战斗操作与结算提交到'+destination+'，供开发组与 GLM 分析。');
     }
