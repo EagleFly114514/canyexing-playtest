@@ -80,14 +80,14 @@ async function transmit(entry) {
     const body=await wireBody(entry.payload);
     let result;
     try {
-      if (!navigator.onLine) throw new Error('offline');
+      if (!navigator.onLine || body.size>4*1024*1024) throw new Error('use direct upload');
       result=await request(endpoint,{method:'POST',headers:body.type==='application/gzip'
         ? {'Content-Type':'application/octet-stream','X-Night-Encoding':'gzip','X-Night-Playtest':'1'}
         : {'Content-Type':'application/json','X-Night-Playtest':'1'},body},6500);
     } catch { /* The provider's direct PUT route is reachable on additional networks. */ }
     if(result?.response.ok && result.data?.stored===true && result.data?.id===entry.id) {
       // The function confirms the private canonical record.
-    } else if(!result || result.response.status>=500) {
+    } else if(!result || result.response.status>=500 || (result.response.ok && !result.data?.stored)) {
       if(!navigator.onLine) throw new Error('当前离线');
       await directUpload(entry,body);
     } else {
@@ -143,6 +143,7 @@ export function outboxControls() {
   };
   async function refresh() {
     const count=(await pending()).length;
+    if(!el.isConnected){updates.removeEventListener('update',refresh);return;}
     info.textContent=(count?'待发送 '+count+' 条。':'')+lastMessage;
     el.hidden=!count&&!lastMessage;retry.hidden=cancel.hidden=!count;
   }

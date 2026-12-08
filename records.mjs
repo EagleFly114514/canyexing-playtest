@@ -62,6 +62,7 @@ export function projectEvent(event) {
       id: short(m?.id), name: short(m?.name), power: finite(m?.power) ? m.power : null
     }));
   }
+  if (event.k==='end' && event.partial===true) result.partial=true;
   return result;
 }
 
@@ -74,5 +75,5 @@ export function summarize(events) {
   const value = n => finite(n) && n >= 0 ? Math.floor(n) : 0;
   return { result: end.result, seconds: value(end.time), rooms: value(end.rooms), kills: value(end.kills),
     difficulty: meta.flags?.cap3 ? '全区高密度' : meta.flags?.escort3 ? '加强精英护卫' : '标准',
-    automated: meta.automated === true, events: events.length };
+    automated: meta.automated === true, events: events.length, ...(end.partial===true ? {partial:true} : {}) };
 }

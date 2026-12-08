@@ -23,10 +23,32 @@ function install() {
   document.head.append(style);
   if(cloud)style.textContent+='.pt-dialog{box-sizing:border-box;width:min(92vw,420px);max-height:85dvh;border:1px solid #857c65;border-radius:8px;background:#172124;color:#f2e5cc;padding:18px;text-align:left}.pt-dialog::backdrop{background:#050a10b8}.pt-dialog form,.pt-dialog label{display:grid;gap:6px}.pt-dialog form{gap:12px}.pt-dialog h2,.pt-dialog p{margin:0}.pt-dialog p{font-size:13px}.pt-dialog select,.pt-dialog textarea,.pt-dialog button,.pt-outbox button{font:inherit;color:inherit;border:1px solid #82775e;border-radius:4px;background:#263133;padding:6px}.pt-dialog textarea{resize:vertical}.pt-dialog .pt-row{justify-content:flex-end}.pt-dialog [type=submit]{background:#843b32}.pt-dialog button,.pt-outbox button{cursor:pointer}.pt-outbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pt-outbox[hidden],.pt-outbox button[hidden]{display:none}.pt-box>label{cursor:pointer}.pt-box .pt-feedback{justify-self:start}.pt-box{text-align:left}.pt-dialog select,.pt-dialog textarea{box-sizing:border-box;width:100%;min-width:0}';
   let current=null, consentRun=null, sending=false, statusNode=null, sendButton=null;
-  function link(text) {
+  let sourceRun=null,finishEvent=null,startingLate=false;
+  function finishSharing() {
+    autoShare=false;consentRun=null;
+    document.querySelectorAll('.pt-box input[type=checkbox]').forEach(box=>{box.checked=false;});
+    queueMicrotask(submit);
+  }
+  if(cloud) {
+    const finish=recorder.finish;
+    recorder.finish=function(result) {
+      const g=window.__game;
+      if(g.state==='result' && sourceRun?.game===g.run && sourceRun.local===recorder.run &&
+         ['recording','full'].includes(recorder.status)) {
+        finishEvent=projectEvent({k:'end',result,time:g.time,tick:game.tick,depth:g.run?.deepest??g.depth,
+          rooms:g.run?.roomsVisited,kills:g.kills,coins:g.coins,hp:g.player?.hp,level:g.player?._v49?.evolution?.level});
+      }
+      const stoppedAtLimit=recorder.status==='full';
+      const value=finish.call(this,result);
+      // A full local recorder skips its end event. The game still supplies its final counters here.
+      if(stoppedAtLimit && finishEvent && autoShare)finishSharing();
+      return value;
+    };
+  }
+  function link(text,fromResult=false) {
     if(cloud) {
       const button=document.createElement('button');button.type='button';button.className='pt-feedback';
-      button.textContent=text;button.onclick=()=>cloud.openFeedback(version,current?.sent?current.id:null);
+      button.textContent=text;button.onclick=()=>cloud.openFeedback(version,fromResult && current?.sent?current.id:null);
       return button;
     }
     const a=document.createElement('a'); a.textContent=text; a.href=feedbackUrl(); a.target='_blank'; a.rel='noopener'; a.className='pt-feedback';
@@ -34,18 +56,29 @@ function install() {
     return a;
   }
   function setStatus(message){ if(statusNode) statusNode.textContent=message; }
+  const savedMessage=entry=>entry?.events?.at(-1)?.partial
+    ? '本局结算和已记录的部分操作已保存到服务器。' : '本局记录已保存到服务器。';
   cloud?.onReceipt(receipt=>{
     if(receipt.kind==='run' && current?.id===receipt.id) {
-      current.sent=true;if(sendButton)sendButton.disabled=true;setStatus('本局记录已保存到服务器。');
+      current.sent=true;if(sendButton)sendButton.disabled=true;setStatus(savedMessage(current));
     }
   });
   function capture() {
     const run=recorder.run;
-    if(!run||recorder.status!=='done') throw new Error('请在开局前或游戏中开启操作记录，完成一局后提交。');
+    const finishedHere=cloud && finishEvent && sourceRun?.game===window.__game.run && sourceRun.local===run;
+    if(!run || (cloud && !finishedHere) || (recorder.status!=='done' && !(finishedHere && recorder.status==='full'))) {
+      throw new Error('请在开局前或游戏中开启操作记录，完成一局后提交。');
+    }
     const signature=version+'|'+run.startedAt+'|'+run.number;
     if(current?.signature!==signature) current={signature,id:makeId(),sent:false,events:null};
     if(!current.events) {
       const events=recorder.exportText().trim().split('\n').filter(Boolean).map(line=>projectEvent(JSON.parse(line))).filter(Boolean);
+      if(finishedHere && (sourceRun.partial || events.at(-1)?.k!=='end')) {
+        if(!events.length && recorder.status==='done' && !sourceRun.partial)throw new Error('本机没有可提交的操作记录。');
+        if(events[0]?.k!=='meta')events.unshift(sourceRun.meta);
+        if(events.at(-1)?.k==='end')events.pop();
+        events.push({...finishEvent,partial:true});
+      }
       summarize(events); current.events=events;
     }
     return current;
@@ -54,13 +87,13 @@ function install() {
     if(sending)return;
     let entry;
     try{entry=capture();}catch(e){setStatus(e.message);return;}
-    if(entry.sent){setStatus(cloud?'本局记录已保存到服务器。':'本局已共享。');return;}
+    if(entry.sent){setStatus(cloud?savedMessage(entry):'本局已共享。');return;}
     sending=true; if(sendButton)sendButton.disabled=true; setStatus('正在提交本局记录…');
     try{
       if(cloud) {
         const state=await cloud.submit({kind:'run',version,id:entry.id,consent:true,events:entry.events});
         entry.sent=state.saved;
-        if(current===entry)setStatus(state.saved?'本局记录已保存到服务器。':state.message);
+        if(current===entry)setStatus(state.saved?savedMessage(entry):state.message);
         return;
       }
       const response=await fetch('/api/runs',{method:'POST',headers:{'Content-Type':'application/json','X-Night-Playtest':'1'},
@@ -80,7 +113,14 @@ function install() {
     box.addEventListener('change',()=>{
       autoShare=box.checked;
       consentRun=autoShare&&['playing','paused'].includes(window.__game?.state)?window.__game.run:null;
-      if(autoShare)recorder.setEnabled(true);
+      if(autoShare) {
+        recorder.setEnabled(true);
+        // On a first opt-in from the pause menu, the game's opening tick has already passed.
+        if(cloud && consentRun && recorder.snapshot().sameRun && (sourceRun?.game!==consentRun || finishEvent)) {
+          startingLate=true;
+          try {recorder.start();} finally {startingLate=false;}
+        }
+      }
       document.querySelectorAll('.pt-box input[type=checkbox]').forEach(other=>{other.checked=autoShare;});
     });
     container.append(label,note,link('给试玩版提建议'));
@@ -103,7 +143,7 @@ function install() {
       statusNode.textContent='自愿把本局战斗操作与结算提交到'+destination+'，供开发组与 GLM 分析。';
       const row=document.createElement('div');row.className='pt-row';
       sendButton=document.createElement('button');sendButton.type='button';sendButton.textContent=cloud?'保存本局记录到服务器':'提交本局记录';sendButton.addEventListener('click',submit);
-      row.append(sendButton,link('给本局提建议'));box.append(head,statusNode,row);result.prepend(box);
+      row.append(sendButton,link('给本局提建议',true));box.append(head,statusNode,row);result.prepend(box);
       if(cloud)box.append(cloud.outboxControls());
     }
     for(const el of document.querySelectorAll('.r10-result-note,.r10-toggle-hint')) {
@@ -120,6 +160,8 @@ function install() {
   }
   game.on(event=>{
     if(event.k==='meta'){
+      sourceRun={game:window.__game.run,local:recorder.run,meta:projectEvent(event),partial:startingLate};
+      finishEvent=null;
       if(autoShare && consentRun && consentRun!==window.__game.run) {
         autoShare=false;document.querySelectorAll('.pt-box input[type=checkbox]').forEach(box=>{box.checked=false;});
       }
@@ -127,10 +169,7 @@ function install() {
       current=null; if(sendButton)sendButton.disabled=false;
       setStatus('自愿把本局战斗操作与结算提交到'+destination+'，供开发组与 GLM 分析。');
     }
-    if(event.k==='end'&&autoShare){
-      autoShare=false;consentRun=null;
-      document.querySelectorAll('.pt-box input[type=checkbox]').forEach(box=>{box.checked=false;});
-      queueMicrotask(submit);
-    }
+    if(sourceRun && event.k==='rec' && ['full','off','resume'].includes(event.status))sourceRun.partial=true;
+    if(event.k==='end'&&autoShare)finishSharing();
   });
 }
