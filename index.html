@@ -83985,10 +83985,14 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
     }
     return best;
   }
-  function updateAim(gt) {
+  function updateAim(gt, e) {
     const dx = gt.x - gt.x0, dy = gt.y - gt.y0, len = Math.hypot(dx, dy);
+    if (len >= T.deadzone) gt.dragging = true;
+    const touch = gt.device === "touch" || gt.device === "pen";
+    const returning = touch && gt.dragging && inCancelZone(e, gt);
+    gt.node.classList.toggle("will-cancel", returning);
+    if (returning) endPreview();
     if (len < T.deadzone) return;
-    gt.dragging = true;
     const dir = { x: dx / len, z: dy / len };
     gt.reach = T.targetedReach[gt.slot] || 6;
     const snap = C.enabled ? assist(dir, gt.reach) : null;
@@ -84000,7 +84004,7 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
     gt.dir = { x: C.skillAim.x, z: C.skillAim.z };
     gt.node.classList.add("aiming", "engaged");
     gt.node.style.setProperty("--bearing", Math.atan2(dir.x, -dir.z) + "rad");
-    preview(C.skillAim);
+    if (!returning) preview(C.skillAim);
     R.emit({ k: "aim", phase: "move", tick: R.tick, t: g.time, gesture: gt.id, slot: gt.slot, dx: +dx.toFixed(1), dy: +dy.toFixed(1), dir: { x: +dir.x.toFixed(3), z: +dir.z.toFixed(3) }, snapped: !!snap, snappedTo: snap ? R.enemyId(snap) : null, aim: { x: +C.skillAim.x.toFixed(3), z: +C.skillAim.z.toFixed(3) } });
   }
   function cast(gt, aimed) {
@@ -84025,7 +84029,7 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
     // Dragged back onto the origin: cancel (decided before the gesture is removed).
     const back = !cancelled && !reason && gt.dragging && inCancelZone(e, gt);
     C.gestures.delete(e.pointerId);
-    gt.node.classList.remove("aiming", "engaged");
+    gt.node.classList.remove("aiming", "engaged", "will-cancel");
     gt.node.style.removeProperty("--bearing");
     C.skillAim = null;
     endPreview();
@@ -84063,7 +84067,7 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
     const gt = C.gestures.get(e.pointerId);
     if (!gt) return;
     gt.x = e.clientX; gt.y = e.clientY;
-    updateAim(gt);
+    updateAim(gt, e);
   }, true);
   window.addEventListener("pointerup", (e) => { if (C.gestures.has(e.pointerId)) finish(e, false, null); }, true);
   window.addEventListener("pointercancel", (e) => { if (C.gestures.has(e.pointerId)) finish(e, true, "pointercancel"); }, true);
@@ -84899,6 +84903,7 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
     --hand-key: 46px;
     --hand-gap: 5px;
     --hand-step: calc(var(--hand-key) + var(--hand-gap));
+    --skill-bottom: calc(var(--edge-b) + 55px + var(--hand-step) + var(--hand-gap));
     --stick-size: clamp(76px, 20vmin, 92px);
   }
   html[data-input-mode="touch"] #hud #moveStick { bottom: var(--edge-b); }
@@ -84934,7 +84939,7 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
   html[data-input-mode="touch"] #hud:has(#p002Skills:not([hidden]) button[data-slot="ult"])
     :is(.touch-actions [data-action="spell"], #n4-touch-combo, #n42-touch-ultimate) { display: none !important; }
   html[data-input-mode="touch"] #hud #p002Skills {
-    inset: auto var(--edge-r) calc(var(--edge-b) + 55px + var(--hand-step) + var(--hand-gap)) auto !important;
+    inset: auto var(--edge-r) var(--skill-bottom) auto !important;
     transform: none !important; width: max-content !important;
     grid-template-columns: repeat(3, var(--hand-key)); gap: var(--hand-gap);
   }
@@ -85004,7 +85009,7 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
   html[data-input-mode="touch"] #hud #toasts, html[data-input-mode="touch"] #hud:has(#n5-focus) #toasts {
     top: auto !important; bottom: calc(var(--edge-b) + var(--stick-size) + 8px) !important;
     left: var(--edge-l) !important; right: auto !important; width: min(188px, 23vw) !important;
-    transform: none; align-items: flex-start;
+    transform: none; align-items: flex-start; overflow: clip;
   }
   html[data-input-mode="touch"] #hud #toasts .toast { max-width: 100%; font-size: 11px; padding: 2px 4px; }
   html[data-input-mode="touch"] #hud #r71Callout {
@@ -85026,7 +85031,9 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
     left: auto; right: var(--edge-r); top: calc(var(--edge-t) + 106px); max-width: 36vw; text-align: right;
   }
   html[data-input-mode="touch"] #hud #toasts, html[data-input-mode="touch"] #hud:has(#n5-focus) #toasts {
-    width: min(156px, 36vw) !important;
+    /* Leave the full width of the skill row clear, even on 320px phones. */
+    bottom: var(--skill-bottom) !important;
+    width: min(156px, calc(100% - var(--edge-l) - var(--edge-r) - 3 * var(--hand-step) - 3px)) !important;
   }
   html[data-input-mode="touch"] #hud #r71Callout {
     top: calc(var(--edge-t) + 67px); left: var(--edge-l); transform: none; width: min(310px, 83vw);
