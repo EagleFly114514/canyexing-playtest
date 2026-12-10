@@ -84907,7 +84907,15 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
     --stick-size: clamp(76px, 20vmin, 92px);
   }
   html[data-input-mode="touch"] #hud #moveStick { bottom: var(--edge-b); }
+  html[data-input-mode="touch"] #hud #moveStick.engaged {
+    border-color: #e2c185;
+    background-color: rgb(16 38 41 / 60%);
+  }
   html[data-input-mode="touch"] #hud .touch-menu button:not(#touchPause) { display: none; }
+  html[data-input-mode="touch"] #hud #touchPause:active {
+    background: #304441;
+    border-color: #e0b560;
+  }
   html[data-input-mode="touch"] #hud .touch-actions {
     bottom: var(--edge-b);
     grid-template-columns: repeat(3, var(--hand-key)) 55px;
@@ -84918,6 +84926,12 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
     position: relative !important; inset: auto; margin: 0;
     width: var(--hand-key); height: var(--hand-key);
     grid-area: var(--hand-area);
+    border: 1px solid rgb(121 161 154 / 62%);
+    border-radius: 50%;
+    color: #dcebe1;
+    background: rgb(16 34 38 / 82%);
+    box-shadow: 0 2px 8px #0006, inset 0 1px rgb(255 255 255 / 8%);
+    transition: none;
   }
   html[data-input-mode="touch"] #hud .touch-actions > button small { display: none; }
   html[data-input-mode="touch"] #hud .touch-actions [data-action="switch"] { --hand-area: 1 / 1; }
@@ -84925,9 +84939,33 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
   html[data-input-mode="touch"] #hud #n5-touch-heavy { --hand-area: 1 / 3; }
   html[data-input-mode="touch"] #hud #n5-touch-guard { --hand-area: 1 / 4; }
   html[data-input-mode="touch"] #hud .touch-actions [data-action="interact"] { --hand-area: 2 / 2; }
-  html[data-input-mode="touch"] #hud .touch-actions [data-action="dodge"] { --hand-area: 2 / 3; }
+  html[data-input-mode="touch"] #hud .touch-actions button[data-action="dodge"] {
+    --hand-area: 2 / 3;
+    background: rgb(27 76 69 / 92%);
+    border-color: #8acdb9;
+    color: #d5fff3;
+  }
   html[data-input-mode="touch"] #hud .touch-actions [data-action="attack"] {
     --hand-area: 2 / 4; width: 55px; height: 55px;
+    background: radial-gradient(circle at 35% 30%, #c04b40, #86251f 74%);
+    border-color: #e0b560;
+    color: #fff1cc;
+    box-shadow: 0 0 0 2px #e0b56044, 0 3px 10px #420c0a88, inset 0 1px #ffffff26;
+  }
+  html[data-input-mode="touch"] #hud .touch-actions button:is(.waiting, [data-action="interact"]:not(.nearby)) {
+    background: rgb(12 26 30 / 70%);
+    border-color: #68817c;
+    color: #b3c8c3;
+    box-shadow: none;
+  }
+  html[data-input-mode="touch"] #hud .touch-actions button.nearby {
+    border-color: #e0b560; color: #ffe9b0;
+    box-shadow: 0 0 0 2px #e0b56050, 0 2px 8px #0007;
+  }
+  html[data-input-mode="touch"] #hud .touch-actions button:is(.engaged, :active) {
+    filter: none;
+    border-color: #fff0cd;
+    box-shadow: inset 0 3px 10px #000a, 0 0 0 2px #fff0cd55;
   }
   html[data-input-mode="touch"] #hud .touch-actions [data-action="spell"],
   html[data-input-mode="touch"] #hud :is(#n4-touch-combo, #n42-touch-ultimate) {
@@ -84946,15 +84984,82 @@ html:has(.screen:not(.hidden)) #controlHint, html:has(.screen:not(.hidden)) #toa
   html[data-input-mode="touch"] #hud #p002Skills button {
     width: var(--hand-key); height: var(--hand-key); box-sizing: border-box; min-height: 44px;
     padding: 2px; grid-template: "icon" 25px "name" 13px / 1fr;
-    align-content: center; justify-items: center; row-gap: 1px; touch-action: none;
+    align-content: center; justify-items: center; row-gap: 1px;
+    touch-action: none; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    background: linear-gradient(150deg, #1e373af5, #0c181ceb);
+    border-radius: 9px;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills button[data-slot="ult"] {
+    background: radial-gradient(120% 100% at 30% 20%, #473318, #1d160c);
+    box-shadow: inset 0 1px 0 #ffdc9624, 0 2px 6px #0008;
+    border-color: #e0b256;
+  }
+  html[data-input-mode="touch"] #hud :is(.touch-actions, #p002Skills) button:focus-visible {
+    outline: 2px solid #f5d799; outline-offset: 2px;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills button.engaged {
+    border-color: #fff0c4; filter: none;
+    box-shadow: inset 0 0 0 1px #ffe9b3, 0 0 0 2px #e0b56050;
   }
   html[data-input-mode="touch"] #hud #p002Skills button > b {
     max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
     font-size: 10px; line-height: 13px;
   }
   html[data-input-mode="touch"] #hud #p002Skills button > small { display: none; }
-  html[data-input-mode="touch"] #hud #p002Skills .p002-icon { width: 26px; height: 25px; }
-  html[data-input-mode="touch"] #hud #p002Skills .p002-icon em:not(:empty) { display: block; }
+  /* Shrink the glyph only. Its parent remains the original aiming and cancellation target. */
+  html[data-input-mode="touch"] #hud #p002Skills .p002-icon {
+    width: 26px; height: 25px;
+    transition: transform 120ms cubic-bezier(.23, 1, .32, 1);
+  }
+  html[data-input-mode="touch"] #hud #p002Skills button.engaged .p002-icon { transform: scale(.97); }
+  html[data-input-mode="touch"] #hud #p002Skills button.aiming .p002-icon { transition: none; }
+  html[data-input-mode="touch"] #hud #p002Skills .p002-icon:has(em:not(:empty)) {
+    width: 38px; background: #101b21; border-color: #7c9493;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills .p002-icon:has(em:not(:empty)) > span { opacity: .18; }
+  html[data-input-mode="touch"] #hud #p002Skills .p002-icon > i { background: #28535ee6; }
+  html[data-input-mode="touch"] #hud #p002Skills .p002-icon em:not(:empty) {
+    inset: 0; display: grid; place-items: center; padding: 0;
+    background: transparent; color: #f2fbfb;
+    font: 700 12px/1 var(--font-ui, sans-serif);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap; text-shadow: 0 1px 3px #000; pointer-events: none;
+  }
+  /* Brief action locks happen on every swing. Keep the icon stable through them. */
+  html[data-input-mode="touch"] #hud #p002Skills button[aria-disabled="true"] {
+    border-color: #627879;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills button:is([data-status="炁不足"], [data-status="耐力不足"]):has(em:empty)::after {
+    content: attr(data-status);
+    position: absolute; inset: 2px 1px auto; height: 25px; display: grid; place-items: center;
+    background: #081316f5; color: #ffdfa1; border-radius: 5px;
+    font-size: 10px; font-weight: 600; pointer-events: none;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills:has(button.aiming)::before {
+    content: "松手释放 · 拉回取消";
+    position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
+    padding: 4px 10px; border-radius: 6px; background: #091c20ed; color: #ffedc6;
+    border: 1px solid #d3b77999;
+    font: 600 12px/1.4 var(--font-ui, sans-serif);
+    white-space: nowrap; pointer-events: none;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills:has(button.aiming[aria-disabled="true"])::before {
+    content: "暂不可用"; background: #112024ed; color: #e1e9e7; border-color: #859b99;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills:has(button.aiming.will-cancel)::before {
+    content: "松手取消"; background: #a42f26; color: #fff; border-color: #ffb091;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills button.aiming.will-cancel {
+    border-color: #ffb091; box-shadow: inset 0 0 0 2px #b53b30;
+  }
+  html[data-input-mode="touch"] #hud #p002Skills button.aiming.will-cancel .aim-bearing { visibility: hidden; }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-input-mode="touch"] #hud #p002Skills button .p002-icon,
+    html[data-input-mode="touch"] #hud #moveStick .stick-thumb { transition: none; }
+    html[data-input-mode="touch"] #hud #p002Skills button.engaged .p002-icon { transform: none; }
+    html[data-input-mode="touch"] #hud :is(.toast, .announce-main, .announce-sub) { animation: none; }
+  }
   html[data-input-mode="touch"] #hud #incenseRing { width: 44px; height: 44px; }
   html[data-input-mode="touch"] #hud #incenseNum { font-size: 16px; }
   html[data-input-mode="touch"] #hud #hud-life { left: calc(var(--edge-l) + 50px); width: clamp(100px, 20vw, 142px); }
